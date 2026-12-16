@@ -34,6 +34,21 @@ test.describe("custom URL scheme", () => {
     });
   }
 
+  test("serves Show More pages and rejects pages past the end", async ({ request }) => {
+    const lastPage = await request.get("/api/posts?page=9");
+    expect(lastPage.status()).toBe(200);
+    expect(await lastPage.json()).toMatchObject({ page: 9, total: 100, nextPage: null });
+
+    for (const [query, status] of [
+      ["page=10", 404],
+      ["page=999999", 404],
+      ["page=0", 400],
+      ["page=abc", 400],
+    ] as const) {
+      expect((await request.get(`/api/posts?${query}`)).status(), query).toBe(status);
+    }
+  });
+
   test("points canonical URLs at the public scheme", async ({ page }) => {
     await page.goto("/post-3");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/post-3$/);

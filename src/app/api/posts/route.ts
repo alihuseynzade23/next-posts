@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { POSTS_PAGE_SIZE } from "@/lib/feed";
 import { getPostsPage } from "@/lib/posts";
 import { parsePositiveInteger } from "@/lib/routes";
 
@@ -11,7 +12,12 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const postsPage = await getPostsPage(page);
+    const firstPage = await getPostsPage(1);
+    const lastPage = Math.max(1, Math.ceil(firstPage.total / POSTS_PAGE_SIZE));
+    if (page > lastPage) {
+      return Response.json({ error: `There are only ${lastPage} pages.` }, { status: 404 });
+    }
+    const postsPage = page === 1 ? firstPage : await getPostsPage(page);
     return Response.json(postsPage, { headers: { "Cache-Control": CACHE_CONTROL } });
   } catch (error) {
     console.error(`Failed to load posts page ${page}`, error);

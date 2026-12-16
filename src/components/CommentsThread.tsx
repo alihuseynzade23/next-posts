@@ -10,6 +10,7 @@ import {
   type CommentDraft,
   type CommentField,
   type CommentFieldErrors,
+  type SubmitCommentResult,
 } from "@/lib/comment-form";
 import type { Comment } from "@/lib/jsonplaceholder";
 import { pluralize } from "@/lib/text";
@@ -39,7 +40,7 @@ const initialState: ThreadState = {
 const FIELD_ORDER: CommentField[] = ["name", "email", "body"];
 
 const inputClass =
-  "mt-1.5 block w-full rounded-lg border border-border bg-background px-3 py-2 text-base outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30 aria-[invalid=true]:border-danger";
+  "mt-1.5 block w-full rounded-lg border border-border bg-background px-3 py-2 text-base outline-none transition read-only:opacity-60 focus:border-accent focus:ring-2 focus:ring-accent/30 aria-[invalid=true]:border-danger";
 
 function appendComment(list: LocalComment[], comment: LocalComment): LocalComment[] {
   return [...list, comment];
@@ -55,6 +56,7 @@ export function CommentsThread({
   const [state, formAction, isPending] = useActionState(publish, initialState);
   const [visibleCreated, addPendingComment] = useOptimistic(state.created, appendComment);
   const nextLocalKey = useRef(0);
+  const focusedAttempt = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
 
   async function publish(previous: ThreadState, formData: FormData): Promise<ThreadState> {
@@ -77,24 +79,35 @@ export function CommentsThread({
     const key = `local-${nextLocalKey.current}`;
     addPendingComment({ ...validation.data, id: 0, postId, key, status: "pending" });
 
-    const result = await submitComment(postId, validation.data);
+    let result: SubmitCommentResult;
+    try {
+      result = await submitComment(postId, validation.data);
+    } catch {
+      return rejected("We couldn't reach the server. Check your connection and try again.", {});
+    }
     if (!result.ok) {
       return rejected(result.message, result.fieldErrors);
     }
+
+    const created = [...previous.created, { ...result.comment, key, status: "new" as const }];
     return {
-      created: [...previous.created, { ...result.comment, key, status: "new" }],
+      created,
       outcome: "published",
-      message: "Your comment was published.",
+      message: `Comment published. The post now has ${pluralize(
+        initialComments.length + created.length,
+        "comment",
+      )}.`,
       fieldErrors: {},
-      draft: EMPTY_COMMENT_DRAFT,
+      draft: { ...EMPTY_COMMENT_DRAFT, name: validation.data.name, email: validation.data.email },
       attempt: previous.attempt + 1,
     };
   }
 
   useEffect(() => {
-    if (state.outcome !== "rejected") {
+    if (state.outcome !== "rejected" || state.attempt === focusedAttempt.current) {
       return;
     }
+    focusedAttempt.current = state.attempt;
     const firstInvalid = FIELD_ORDER.find((field) => state.fieldErrors[field]);
     const element = firstInvalid ? formRef.current?.elements.namedItem(firstInvalid) : null;
     if (element instanceof HTMLElement) {
@@ -108,6 +121,7 @@ export function CommentsThread({
     id: `comment-${field}`,
     name: field,
     defaultValue: state.draft[field],
+    readOnly: isPending,
     "aria-invalid": Boolean(state.fieldErrors[field]),
     "aria-describedby": state.fieldErrors[field] ? `comment-${field}-error` : undefined,
     className: inputClass,
