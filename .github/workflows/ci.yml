@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t next-posts .
+      - run: docker run -d --name next-posts -p 3000:3000 next-posts
+      - name: Smoke test
+        run: |
+          for attempt in $(seq 1 30); do
+            curl -fs http://localhost:3000/api/health && break
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/post-1)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/post-1-comments)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/post-101)" = 404

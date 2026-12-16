@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("custom URL scheme", () => {
+  for (const path of ["/", "/post-1", "/post-1-comments", "/post-100", "/post-100-comments"]) {
+    test(`serves ${path}`, async ({ request }) => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(200);
+    });
+  }
+
+  for (const [internal, canonical] of [
+    ["/posts/7", "/post-7"],
+    ["/posts/7/comments", "/post-7-comments"],
+  ]) {
+    test(`redirects internal ${internal} to ${canonical}`, async ({ request }) => {
+      const response = await request.get(internal, { maxRedirects: 0 });
+      expect(response.status()).toBe(308);
+      expect(new URL(response.headers().location, "http://localhost").pathname).toBe(canonical);
+    });
+  }
+
+  for (const path of [
+    "/post-0",
+    "/post-01",
+    "/post-abc",
+    "/post-1/comments",
+    "/post-1-comment",
+    "/post-101",
+    "/post-101-comments",
+  ]) {
+    test(`returns 404 for ${path}`, async ({ request }) => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(404);
+    });
+  }
+
+  test("points canonical URLs at the public scheme", async ({ page }) => {
+    await page.goto("/post-3");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/post-3$/);
+    await page.goto("/post-3-comments");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      /\/post-3-comments$/,
+    );
+  });
+
+  test("shows the post not-found page for an unknown id", async ({ page }) => {
+    const response = await page.goto("/post-101");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "This post doesn't exist" })).toBeVisible();
+  });
+});

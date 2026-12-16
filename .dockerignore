@@ -1,0 +1,12 @@
+.git
+.github
+.next
+node_modules
+npm-debug.log*
+.env*
+coverage
+test-results
+playwright-report
+blob-report
+Dockerfile
+.dockerignore
