@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("custom URL scheme", () => {
   for (const path of ["/", "/post-1", "/post-1-comments", "/post-100", "/post-100-comments"]) {
@@ -27,6 +27,7 @@ test.describe("custom URL scheme", () => {
     "/post-1-comment",
     "/post-101",
     "/post-101-comments",
+    "/posts/abc",
   ]) {
     test(`returns 404 for ${path}`, async ({ request }) => {
       const response = await request.get(path, { maxRedirects: 0 });
@@ -59,9 +60,13 @@ test.describe("custom URL scheme", () => {
     );
   });
 
-  test("shows the post not-found page for an unknown id", async ({ page }) => {
-    const response = await page.goto("/post-101");
-    expect(response?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: "This post doesn't exist" })).toBeVisible();
+  test.describe("unknown post", () => {
+    test.use({ expectedConsoleErrors: [/status of 404/] });
+
+    test("shows the post not-found page", async ({ page }) => {
+      const response = await page.goto("/post-101");
+      expect(response?.status()).toBe(404);
+      await expect(page.getByRole("heading", { name: "This post doesn't exist" })).toBeVisible();
+    });
   });
 });

@@ -1,4 +1,4 @@
-export const EXCERPT_MAX_LENGTH = 110;
+const EXCERPT_MAX_LENGTH = 110;
 
 export function toExcerpt(text: string, maxLength = EXCERPT_MAX_LENGTH): string {
   const normalized = text.replace(/\s+/g, " ").trim();

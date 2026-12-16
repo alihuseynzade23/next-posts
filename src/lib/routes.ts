@@ -1,4 +1,4 @@
-const POST_ID_PATTERN = "[1-9]\\d*";
+const POSITIVE_INTEGER_PATTERN = "[1-9]\\d*";
 
 export const routes = {
   home: "/",
@@ -8,29 +8,29 @@ export const routes = {
 
 export const publicRouteRewrites = [
   {
-    source: `/post-:id(${POST_ID_PATTERN})`,
+    source: `/post-:id(${POSITIVE_INTEGER_PATTERN})`,
     destination: "/posts/:id",
   },
   {
-    source: `/post-:id(${POST_ID_PATTERN})-comments`,
+    source: `/post-:id(${POSITIVE_INTEGER_PATTERN})-comments`,
     destination: "/posts/:id/comments",
   },
 ];
 
 export const internalRouteRedirects = [
   {
-    source: "/posts/:id",
+    source: `/posts/:id(${POSITIVE_INTEGER_PATTERN})`,
     destination: "/post-:id",
     permanent: true,
   },
   {
-    source: "/posts/:id/comments",
+    source: `/posts/:id(${POSITIVE_INTEGER_PATTERN})/comments`,
     destination: "/post-:id-comments",
     permanent: true,
   },
 ];
 
-const POSITIVE_INTEGER = new RegExp(`^${POST_ID_PATTERN}$`);
+const POSITIVE_INTEGER = new RegExp(`^${POSITIVE_INTEGER_PATTERN}$`);
 
 export function parsePositiveInteger(value: string | null | undefined): number | null {
   if (!value || !POSITIVE_INTEGER.test(value)) {
@@ -39,5 +39,3 @@ export function parsePositiveInteger(value: string | null | undefined): number |
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
-
-export const parsePostId = parsePositiveInteger;

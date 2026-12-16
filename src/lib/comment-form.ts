@@ -7,7 +7,7 @@ export const COMMENT_LIMITS = {
   body: { min: 3, max: 1000 },
 } as const;
 
-export const commentInputSchema = z.object({
+const commentInputSchema = z.object({
   name: z
     .string()
     .trim()
@@ -25,12 +25,12 @@ export const commentInputSchema = z.object({
     .max(COMMENT_LIMITS.body.max, { error: `Comment must be ${COMMENT_LIMITS.body.max} characters or fewer.` }),
 });
 
-export type CommentInput = z.infer<typeof commentInputSchema>;
+type CommentInput = z.infer<typeof commentInputSchema>;
 export type CommentField = keyof CommentInput;
 export type CommentDraft = Record<CommentField, string>;
 export type CommentFieldErrors = Partial<Record<CommentField, string>>;
 
-export type CommentValidation =
+type CommentValidation =
   | { ok: true; data: CommentInput }
   | { ok: false; fieldErrors: CommentFieldErrors };
 

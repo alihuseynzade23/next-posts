@@ -3,6 +3,8 @@ import { z } from "zod";
 const API_BASE_URL =
   process.env.JSONPLACEHOLDER_URL ?? "https://jsonplaceholder.typicode.com";
 const REQUEST_TIMEOUT_MS = 10_000;
+const GET_RETRY_DELAYS_MS = [300, 1_000];
+const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 const postSchema = z.object({
   userId: z.number().int(),
@@ -21,7 +23,7 @@ const commentSchema = z.object({
 
 export type Post = z.infer<typeof postSchema>;
 export type Comment = z.infer<typeof commentSchema>;
-export type NewComment = Pick<Comment, "name" | "email" | "body">;
+type NewComment = Pick<Comment, "name" | "email" | "body">;
 
 export class ApiError extends Error {
   constructor(
@@ -33,7 +35,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: { Accept: "application/json", ...init?.headers },
@@ -46,6 +48,30 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     );
   }
   return response;
+}
+
+function isTemporaryFailure(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return RETRYABLE_STATUSES.has(error.status);
+  }
+  return (
+    error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
+  );
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const retryDelays = (init?.method ?? "GET") === "GET" ? GET_RETRY_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await send(path, init);
+    } catch (error) {
+      const delay = retryDelays[attempt];
+      if (delay === undefined || !isTemporaryFailure(error)) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
 }
 
 export async function fetchAllPosts(): Promise<Post[]> {

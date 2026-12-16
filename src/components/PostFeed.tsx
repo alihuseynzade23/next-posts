@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import { postsPageApiPath, postsPageSchema, type PostPreview, type PostsPage } from "@/lib/feed";
+import { postsPageApiPath, type PostPreview, type PostsPage } from "@/lib/feed";
 import { PostCard, postLinkId } from "./PostCard";
 import { secondaryButton } from "./ui";
 
@@ -15,14 +15,14 @@ type FeedState = {
   error: string | null;
 };
 
-async function fetchPostsPage(page: number): Promise<PostsPage> {
+async function requestFeedPage(page: number): Promise<PostsPage> {
   const response = await fetch(postsPageApiPath(page), {
     signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new Error(`GET ${postsPageApiPath(page)} failed with ${response.status}`);
   }
-  return postsPageSchema.parse(await response.json());
+  return response.json();
 }
 
 async function loadNextPage(state: FeedState): Promise<FeedState> {
@@ -30,7 +30,7 @@ async function loadNextPage(state: FeedState): Promise<FeedState> {
     return state;
   }
   try {
-    const page = await fetchPostsPage(state.nextPage);
+    const page = await requestFeedPage(state.nextPage);
     const knownIds = new Set(state.posts.map((post) => post.id));
     const freshPosts = page.posts.filter((post) => !knownIds.has(post.id));
     return {

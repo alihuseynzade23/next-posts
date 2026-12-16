@@ -62,6 +62,11 @@ describe("routes", () => {
     expect(resolve(internalRouteRedirects, "/posts/5")).toBe("/post-5");
     expect(resolve(internalRouteRedirects, "/posts/5/comments")).toBe("/post-5-comments");
   });
+
+  it("doesn't redirect internal URLs that can't be a post", () => {
+    expect(resolve(internalRouteRedirects, "/posts/abc")).toBeNull();
+    expect(resolve(internalRouteRedirects, "/posts/01/comments")).toBeNull();
+  });
 });
 
 describe("parsePositiveInteger", () => {
